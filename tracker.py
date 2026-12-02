@@ -629,6 +629,25 @@ def main():
     return 0
 
 
+def preview():
+    """Send the report built only from saved prices. Makes NO requests to Amazon."""
+    parts = json.loads(PARTS_FILE.read_text(encoding="utf-8"))
+    history, days = load_history(), load_days()
+    current = {}
+    for p in parts:
+        if p.get("bought"):
+            current[p["name"]] = p["bought"]
+        elif history.get(p["name"]):
+            current[p["name"]] = history[p["name"]][-1]
+    failures = [(p["name"], "no saved price", p["url"]) for p in parts if p["name"] not in current]
+    today = date.today().isoformat()
+    send_telegram("<b>PREVIEW (saved prices, nothing fetched)</b>\n\n"
+                  + format_report(parts, current, {}, history, days, today, [], failures), use_html=True)
+    return 0
+
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "--preview":
+    sys.exit(preview())
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "--deal":
     sys.exit(deal_mode())
 if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[1] == "--check":
