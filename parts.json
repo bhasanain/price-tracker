@@ -9,10 +9,10 @@
   {"name": "PSU - Lian Li EDGE Gold 850W White", "url": "https://amzn.eu/d/060ASsJg", "last_seen": 479.0, "target": 430.0, "in_build": true},
   {"name": "AIO - Thermalright Frozen Magic 360 White", "url": "https://amzn.eu/d/0hnP1AwY", "last_seen": 281.68, "target": 255.0, "in_build": true},
   {"name": "Case - Lian Li O11 Vision Compact White", "url": "https://amzn.eu/d/0dfL3ICy", "last_seen": 499.0, "target": 450.0, "in_build": true},
-  {"name": "Fans - Jungle Leopard V2 3-pack White", "url": "https://amzn.eu/d/0hTvUAcp", "last_seen": 143.64, "target": 130.0, "in_build": true},
+  {"name": "Fans - Jungle Leopard V2 3-pack White", "url": "https://amzn.eu/d/0hTvUAcp", "last_seen": 143.64, "target": 130.0, "in_build": true, "group": "aesthetic"},
   {"name": "SSD - Crucial P310 1TB", "url": "https://amzn.eu/d/03YCpT7i", "last_seen": 664.73, "target": 600.0, "in_build": true},
-  {"name": "ARGB hub - Thermalright 10-port", "url": "https://amzn.eu/d/0eATgBuZ", "last_seen": 28.5, "target": 26.0, "in_build": true},
-  {"name": "Cable covers - AsiaHorse ARGB", "url": "https://amzn.eu/d/0g0XNRC4", "last_seen": 150.0, "target": 135.0, "in_build": true},
-  {"name": "Monitor - MSI MAG 274QP QD-OLED", "url": "https://amzn.eu/d/02qWLR9g", "last_seen": 2000.0, "target": 1800.0},
-  {"name": "Monitor alt - Z-Edge INFINYX 27 QD-OLED", "url": "https://amzn.eu/d/01f6yZHM", "last_seen": 1798.99, "target": 1620.0}
+  {"name": "ARGB hub - Thermalright 10-port", "url": "https://amzn.eu/d/0eATgBuZ", "last_seen": 28.5, "target": 26.0, "in_build": true, "group": "aesthetic"},
+  {"name": "Cable covers - AsiaHorse ARGB", "url": "https://amzn.eu/d/0g0XNRC4", "last_seen": 150.0, "target": 135.0, "in_build": true, "group": "aesthetic"},
+  {"name": "Monitor - MSI MAG 274QP QD-OLED", "url": "https://amzn.eu/d/02qWLR9g", "last_seen": 2000.0, "target": 1800.0, "group": "monitor"},
+  {"name": "Monitor alt - Z-Edge INFINYX 27 QD-OLED", "url": "https://amzn.eu/d/01f6yZHM", "last_seen": 1798.99, "target": 1620.0, "group": "monitor"}
 ]

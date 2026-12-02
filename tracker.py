@@ -380,7 +380,8 @@ def build_numbers(parts, current, history):
 
 
 def format_report(parts, current, list_prices, history, days, today, alerts, failures):
-    """Telegram HTML report: summary, watched parts, alerts, other parts, unreadable pages."""
+    """Telegram HTML report. Every part name links to its Amazon page.
+    Order: watched parts, core parts, alternatives, monitors, then looks (RGB/cosmetic) last."""
     from datetime import date as _d
     total, spent, stale = build_numbers(parts, current, history)
     diff = total - BUILD_TARGET
@@ -391,9 +392,20 @@ def format_report(parts, current, list_prices, history, days, today, alerts, fai
     if spent:
         build += (f"\nBought {money(spent)} \u00b7 still to buy {money(total - spent)} "
                   f"\u00b7 budget left {money(BUILD_TARGET - spent)}")
-    if stale:
-        build += f"\n<i>{len(stale)} part(s) unreadable today, last known price used</i>"
+    build += "\n<i>Monitors and extras are not in the build total.</i>"
+    if failures:
+        build += f"\n<i>\u26A0\uFE0F {len(failures)} page(s) blocked today - last known price used (tap the name to check)</i>"
     blocks = [head + "\n\n" + build]
+    fail = {n: st for n, st, u in failures}
+
+    def link(p):
+        return f'<a href="{esc(p["url"])}">{esc(label(p["name"]))}</a>'
+
+    def last_known(p):
+        return (history.get(p["name"]) or [p.get("last_seen") or 0])[-1]
+
+    def price_of(p):
+        return current.get(p["name"], last_known(p))
 
     def line_parts(p):
         n = p["name"]
@@ -410,49 +422,65 @@ def format_report(parts, current, list_prices, history, days, today, alerts, fai
             bits.append(f"list {money(lp)} ({(lp - price) / lp * 100:.0f}% off)")
         return icon, verdict, bits, past
 
-    watched, others, bought = [], [], []
-    for p in parts:
+    def watched_row(p):
         n = p["name"]
-        if p.get("bought"):
-            bought.append(f"\u2705 {esc(label(n))} \u2014 bought {money(p['bought'])}")
-        elif n in current:
-            (watched if p.get("buying") else others).append(p)
-
-    if watched or bought:
-        rows = list(bought)
-        for p in watched:
+        if n in current:
             icon, verdict, bits, past = line_parts(p)
-            row = f"{icon} <b>{esc(label(p['name']))}</b>\n    " + " \u00b7 ".join(bits)
+            row = f"{icon} <b>{link(p)}</b>\n    " + " \u00b7 ".join(bits)
             if past:
                 row += f"\n    low {money(min(past))} \u00b7 avg {money(sum(past) / len(past))}"
             row += f"\n    {esc(verdict)}"
-            if p.get("goal_part"):
-                gp = goal_price(parts, current, history, p)
-                need = (current[p["name"]] - gp) / current[p["name"]] * 100
-                row += (f"\n    goal price \u2264 {money(gp)}" + (f" (needs {need:.0f}% off)" if need > 0 else " \u2014 reached"))
-            rows.append(row)
-        blocks.append("<b>\u2B50 Watching</b>\n" + "\n".join(rows))
+        else:
+            row = (f"\u26A0\uFE0F <b>{link(p)}</b>\n    {money(last_known(p))} (last known) "
+                   f"\u00b7 page blocked today ({esc(fail.get(n, 'not read'))})")
+        if p.get("goal_part"):
+            gp = goal_price(parts, current, history, p)
+            pr = price_of(p)
+            need = (pr - gp) / pr * 100 if pr else 0
+            row += (f"\n    goal price \u2264 {money(gp)}" + (f" (needs {need:.0f}% off)" if need > 0 else " \u2014 reached"))
+        return row
+
+    def compact_row(p):
+        n = p["name"]
+        if n in current:
+            icon, verdict, bits, _ = line_parts(p)
+            return f"{icon} {link(p)} \u2014 " + " \u00b7 ".join(b.replace(" vs first seen", "") for b in bits)
+        return f"\u26A0\uFE0F {link(p)} \u2014 {money(last_known(p))} (last known, blocked: {esc(fail.get(n, 'not read'))})"
+
+    def tier(p):
+        if p.get("group"):
+            return p["group"]
+        return "core" if p.get("in_build") else "alt"
+
+    def by_importance(ps):
+        return sorted(ps, key=lambda p: (not p.get("goal_part"), -price_of(p)))
+
+    bought_rows = [f"\u2705 {link(p)} \u2014 bought {money(p['bought'])}" for p in parts if p.get("bought")]
+    watched = by_importance([p for p in parts if p.get("buying") and not p.get("bought")])
+    if watched or bought_rows:
+        blocks.append("<b>\u2B50 Watching</b>\n" + "\n".join(bought_rows + [watched_row(p) for p in watched]))
 
     if alerts:
         blocks.append("<b>\U0001F514 Alerts</b>\n" + "\n".join(f"\u2022 {esc(a)}" for a in alerts))
 
-    if others:
-        rows = []
-        for p in others:
-            icon, verdict, bits, _ = line_parts(p)
-            rows.append(f"{icon} {esc(label(p['name']))} \u2014 " + " \u00b7 ".join(b.replace(" vs first seen", "") for b in bits))
-        blocks.append("<b>\U0001F4CB Other parts</b>\n" + "\n".join(rows))
+    sections = [
+        ("core", "\U0001F9F1 Core parts"),
+        ("alt", "\U0001F501 Alternatives"),
+        ("monitor", "\U0001F5A5 Monitors"),
+        ("aesthetic", "\u2728 Looks (least important)"),
+    ]
+    for key, title in sections:
+        group = by_importance([p for p in parts if not p.get("buying") and not p.get("bought") and tier(p) == key])
+        if group:
+            blocks.append(f"<b>{title}</b>\n" + "\n".join(compact_row(p) for p in group))
 
     ctx = sale_context(today)
     if ctx:
         blocks.append("\U0001F3F7 " + esc(" \u00b7 ".join(ctx)) + "\n<i>Sale prices are not always real discounts.</i>")
 
-    if failures:
-        rows = [f"\u2022 <a href=\"{esc(u)}\">{esc(label(n))}</a> ({esc(st)})" for n, st, u in failures]
-        blocks.append(f"<b>\u26A0\uFE0F Could not read {len(failures)}</b> \u2014 tap to check by hand\n" + "\n".join(rows))
-        if len(failures) == len([p for p in parts if not p.get("bought")]):
-            blocks.append("Every page failed. Amazon is probably blocking this connection.")
-    blocks.append("\U0001F7E2 good \u00b7 \U0001F7E1 near/ok \u00b7 \U0001F534 wait \u00b7 \u26AA too early")
+    if failures and len(failures) == len([p for p in parts if not p.get("bought")]):
+        blocks.append("Every page failed. Amazon is probably blocking this connection.")
+    blocks.append("\U0001F7E2 good \u00b7 \U0001F7E1 near/ok \u00b7 \U0001F534 wait \u00b7 \u26AA too early \u00b7 \u26A0\uFE0F page blocked")
     return "\n\n".join(blocks)
 
 
