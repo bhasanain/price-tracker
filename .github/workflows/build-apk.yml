@@ -1,0 +1,55 @@
+name: Build Android APK
+
+on:
+  push:
+    paths:
+      - "android/**"
+      - ".github/workflows/build-apk.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build the APK
+        working-directory: android
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: Publish the APK as a release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk PriceTracker.apk
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest PriceTracker.apk \
+            --title "PC Price Tracker (latest)" \
+            --notes "Built from commit ${GITHUB_SHA::7}. Download PriceTracker.apk on your phone and install it over the old one."
+
+      - name: Save the error so it can be read and fixed
+        if: failure()
+        run: |
+          git config user.name "build-bot"
+          git config user.email "build-bot@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B main origin/main
+          grep -E "^e: |error:|FAILED|What went wrong|Caused by|Could not|Unresolved|Execution failed" -A3 android/build.log | head -150 > android/last-build-error.txt || true
+          tail -n 60 android/build.log >> android/last-build-error.txt || true
+          git add android/last-build-error.txt
+          git commit -m "Build failed: save error log" || true
+          git push origin main || true
