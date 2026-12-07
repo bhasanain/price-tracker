@@ -45,8 +45,8 @@ object Checker {
             val today = LocalDate.now().toString()
             if (mode == Mode.SCHEDULED && LocalTime.now().hour < Store.startHour(app)) return
             if (!Net.allowed(app)) {
-                Store.setProgress(app, "")
-                Store.setLastRun(app, "No allowed connection (Wi-Fi/hotspot). Nothing checked.")
+                // a scheduled run just waits for the next hour; only a manual tap gets an explanation
+                if (mode == Mode.MANUAL) Store.setLastRun(app, "No allowed connection (Wi-Fi/hotspot). Nothing checked.")
                 return
             }
 
