@@ -51,11 +51,12 @@ object Notifier {
     }
 
     /** Rings (sound repeats until you open or dismiss it, or 2 minutes pass) and pops up full screen. */
-    fun ring(ctx: Context, p: Part, price: Double, reasons: List<String>) {
+    fun ring(ctx: Context, p: Part, price: Double, reasons: List<String>, title: String = p.short) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val id = 1000 + (p.name.hashCode() and 0xffff)
         val intent = Intent(ctx, AlarmActivity::class.java).apply {
             putExtra("name", p.name)
+            putExtra("title", title)
             putExtra("price", price)
             putExtra("reasons", reasons.joinToString("\n"))
             putExtra("url", p.url)
@@ -68,7 +69,7 @@ object Notifier {
         val text = "SAR ${Logic.money(price)}\n" + reasons.joinToString("\n")
         val n = Notification.Builder(ctx, CH_ALARM)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("BUY ALERT: ${p.short}")
+            .setContentTitle("BUY ALERT: $title")
             .setContentText("SAR ${Logic.money(price)}")
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setCategory(Notification.CATEGORY_ALARM)

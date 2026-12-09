@@ -56,10 +56,13 @@ object Checker {
             val doneToday = st.date == today && st.done
             val deals = Store.deals(app)
 
+            val haveGpu = Logic.gpuBought(parts)
+            // once a GPU is bought, the other GPUs are no longer read or watched
+            val wanted = parts.filter { it.bought == null && !(haveGpu && it.goalPart) }
             val todo: List<Part> = when {
-                mode == Mode.SCHEDULED && doneToday -> parts.filter { it.bought == null && it.name in deals }
-                mode == Mode.SCHEDULED -> parts.filter { it.bought == null && !freshToday(readings[it.name], today) }
-                else -> parts.filter { it.bought == null && !freshRecent(readings[it.name]) }
+                mode == Mode.SCHEDULED && doneToday -> wanted.filter { it.name in deals }
+                mode == Mode.SCHEDULED -> wanted.filter { !freshToday(readings[it.name], today) }
+                else -> wanted.filter { !freshRecent(readings[it.name]) }
             }
             if (mode == Mode.SCHEDULED && doneToday && todo.isEmpty()) return
 
@@ -73,7 +76,9 @@ object Checker {
             if (todo.isNotEmpty()) {
                 fetcher = PageFetcher(app)
                 var n = 0
-                for (p in todo.shuffled()) {
+                // watched parts first, then core parts, then the rest, so a robot check hits the least important pages
+                fun prio(p: Part) = if (p.buying) 0 else if (p.tier == "core") 1 else 2
+                for (p in todo.shuffled().sortedBy { prio(it) }) {
                     n++
                     Store.setProgress(app, "Checking $n of ${todo.size}: ${p.short}")
                     var r = fetcher.fetch(p.url)
@@ -85,9 +90,9 @@ object Checker {
                     val old = readings[p.name]
                     val price = r.price
                     if (r.status == "ok" && price != null) {
-                        readings[p.name] = Reading(price, r.list, System.currentTimeMillis(), "ok")
+                        readings[p.name] = Reading(price, r.list, System.currentTimeMillis(), "ok", r.title ?: old?.title)
                     } else {
-                        readings[p.name] = Reading(old?.price, old?.list, old?.okTs ?: 0L, r.status)
+                        readings[p.name] = Reading(old?.price, old?.list, old?.okTs ?: 0L, r.status, old?.title)
                     }
                     Store.saveReadings(app, readings)
                     if (r.status == "captcha") {
@@ -167,13 +172,14 @@ object Checker {
         val active = LinkedHashSet<String>()
         for (p in parts) {
             if (!p.buying || p.bought != null) continue
+            if (p.goalPart && Logic.gpuBought(parts)) continue
             val r = readings[p.name]
             val price = r.todayPrice(today) ?: continue
             val reasons = Logic.spamReasons(parts, p, price, r?.list, Logic.past(history, p.name, today), prices, history, goal)
             if (reasons.isEmpty()) continue
             active.add(p.name)
             val ack = acks[p.name]
-            if (ack == null || price < ack - 0.5) Notifier.ring(app, p, price, reasons)
+            if (ack == null || price < ack - 0.5) Notifier.ring(app, p, price, reasons, Logic.displayName(p, r))
         }
         val ended = Store.deals(app) - active
         if (ended.isNotEmpty()) {

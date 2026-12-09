@@ -16,14 +16,15 @@ data class Part(
     val spamDiscount: Double?,
     val goalPart: Boolean,
     val group: String?,
-    val bought: Double?
+    val bought: Double?,
+    val replaces: String? = null
 ) {
     val tier: String get() = group ?: (if (inBuild) "core" else "alt")
     val short: String get() = name.replaceFirst(" - ", " · ")
 }
 
 /** Last good price (and when), plus how the most recent attempt went. */
-data class Reading(val price: Double?, val list: Double?, val okTs: Long, val status: String)
+data class Reading(val price: Double?, val list: Double?, val okTs: Long, val status: String, val title: String? = null)
 
 data class Pt(val date: String, val price: Double)
 data class RunState(val date: String, val attempts: Int, val done: Boolean)
@@ -66,7 +67,8 @@ object Store {
                     spamDiscount = o.dbl("spam_discount"),
                     goalPart = o.optBoolean("goal_part", false),
                     group = if (o.has("group")) o.getString("group") else null,
-                    bought = bought
+                    bought = bought,
+                    replaces = if (o.has("replaces")) o.getString("replaces") else null
                 )
             )
         }
@@ -143,7 +145,8 @@ object Store {
             val o = JSONObject(f.readText())
             for (k in o.keys()) {
                 val r = o.getJSONObject(k)
-                map[k] = Reading(r.dbl("price"), r.dbl("list"), r.optLong("ts", 0L), r.optString("status", "ok"))
+                map[k] = Reading(r.dbl("price"), r.dbl("list"), r.optLong("ts", 0L), r.optString("status", "ok"),
+                    if (r.has("title") && !r.isNull("title")) r.getString("title") else null)
             }
         } catch (e: Exception) {
             // corrupt file: ignore
@@ -160,6 +163,7 @@ object Store {
             if (r.list != null) j.put("list", r.list)
             j.put("ts", r.okTs)
             j.put("status", r.status)
+            if (r.title != null) j.put("title", r.title)
             o.put(k, j)
         }
         File(ctx.filesDir, "readings.json").writeText(o.toString())

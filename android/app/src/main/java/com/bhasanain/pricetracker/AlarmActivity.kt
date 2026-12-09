@@ -40,6 +40,7 @@ class AlarmActivity : Activity() {
         url = i.getStringExtra("url") ?: ""
         notifId = i.getIntExtra("id", 0)
         val reasons = i.getStringExtra("reasons") ?: ""
+        val title = i.getStringExtra("title") ?: name.replaceFirst(" - ", "\n")
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
@@ -59,7 +60,7 @@ class AlarmActivity : Activity() {
         }
 
         root.addView(text("BUY ALERT", 34f, true))
-        root.addView(text(name.replaceFirst(" - ", "\n"), 22f, true))
+        root.addView(text(title, 20f, true))
         root.addView(text("SAR " + Logic.money(price), 40f, true))
         root.addView(text(reasons, 16f))
 

@@ -9,7 +9,7 @@ import java.util.Locale
 enum class Light { GOOD, NEAR, WAIT, EARLY }
 
 data class Status(val light: Light, val text: String)
-data class FetchResult(val price: Double?, val list: Double?, val status: String)
+data class FetchResult(val price: Double?, val list: Double?, val status: String, val title: String? = null)
 data class BuildNumbers(val total: Double, val spent: Double, val stale: List<String>)
 data class Report(val title: String, val body: String)
 
@@ -78,7 +78,8 @@ object Logic {
         for (sel in PRICE_SELECTORS) {
             val node = doc.selectFirst(sel) ?: continue
             val price = parsePrice(node.text()) ?: continue
-            return FetchResult(price, listPrice(doc, price), "ok")
+            val title = doc.selectFirst("#productTitle")?.text()?.trim()?.takeIf { it.isNotEmpty() }
+            return FetchResult(price, listPrice(doc, price), "ok", title)
         }
         return FetchResult(null, null, "no_price")
     }
@@ -91,6 +92,17 @@ object Logic {
         }
         return null
     }
+
+    // ---------- GPU options ----------
+
+    /** Name to show: GPU options use the title Amazon shows on the page once it has been read. */
+    fun displayName(p: Part, r: Reading?): String {
+        val t = r?.title
+        return if (p.group == "gpu" && t != null) t.take(75) else p.short
+    }
+
+    /** True once any 9070 XT (the main one or an option) is marked bought. */
+    fun gpuBought(parts: List<Part>): Boolean = parts.any { it.goalPart && it.bought != null }
 
     // ---------- history helpers ----------
 
@@ -170,8 +182,15 @@ object Logic {
         var total = 0.0
         var spent = 0.0
         val stale = ArrayList<String>()
+        // a bought GPU option takes the place of the main GPU in the build
+        val swapped = parts.filter { it.bought != null && it.replaces != null }
+        for (s in swapped) {
+            total += s.bought ?: 0.0
+            spent += s.bought ?: 0.0
+        }
+        val replacedNames = swapped.mapNotNull { it.replaces }.toSet()
         for (p in parts) {
-            if (!p.inBuild) continue
+            if (!p.inBuild || p.name in replacedNames) continue
             val bought = p.bought
             val price: Double
             if (bought != null) {
@@ -196,7 +215,7 @@ object Logic {
     ): Double {
         var others = 0.0
         for (p in parts) {
-            if (!p.inBuild || p.name == part.name) continue
+            if (!p.inBuild || p.name == part.name || p.name == part.replaces) continue
             val bought = p.bought
             others += bought ?: knownPrice(p, prices, history)
         }
@@ -264,7 +283,7 @@ object Logic {
             if (p.bought != null) continue
             val price = readings[p.name].todayPrice(today) ?: continue
             val st = partStatus(p, price, past(history, p.name, today), dayCount(history, p.name, today))
-            val line = "${p.short}: SAR ${money(price)} - ${st.text}"
+            val line = "${displayName(p, readings[p.name])}: SAR ${money(price)} - ${st.text}"
             if (st.light == Light.GOOD) good.add(line) else if (st.light == Light.NEAR) near.add(line)
         }
         val lines = ArrayList<String>()

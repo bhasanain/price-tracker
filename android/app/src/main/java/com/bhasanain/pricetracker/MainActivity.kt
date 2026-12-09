@@ -300,7 +300,22 @@ class MainActivity : Activity() {
 
         fun rank(p: Part): Double = (readings[p.name]?.price ?: p.lastSeen)
         val sorted = parts.sortedWith(compareBy<Part>({ !it.goalPart }, { -rank(it) }))
-        section("⭐ Watching (alarm on a big deal)", sorted.filter { it.buying }, true)
+        section("⭐ Watching (alarm on a big deal)", sorted.filter { it.buying && it.tier != "gpu" }, true)
+
+        // every 9070 XT in one place, cheapest first, so they are easy to compare
+        val gpus = parts.filter { it.goalPart && it.bought == null }
+        val gpuRows = parts.filter { it.tier == "gpu" }.sortedWith(
+            compareBy<Part>({ readings[it.name]?.price == null }, { readings[it.name]?.price ?: 0.0 })
+        )
+        if (gpuRows.isNotEmpty()) {
+            list.addView(label("🎮 All 9070 XT options (cheapest first)", 18f, true))
+            val cheapest = gpus.filter { readings[it.name]?.price != null }.minByOrNull { readings[it.name]?.price ?: 0.0 }
+            if (cheapest != null) {
+                val cp = readings[cheapest.name]?.price ?: 0.0
+                list.addView(label("Cheapest now: ${Logic.displayName(cheapest, readings[cheapest.name])} at SAR ${Logic.money(cp)}", 13f, false))
+            }
+            for (p in gpuRows) list.addView(partRow(p, readings, history, today, false))
+        }
         section("🧱 Core parts", sorted.filter { !it.buying && it.tier == "core" }, false)
         section("🔁 Alternatives", sorted.filter { !it.buying && it.tier == "alt" }, false)
         section("🖥 Monitors", sorted.filter { !it.buying && it.tier == "monitor" }, false)
@@ -335,7 +350,7 @@ class MainActivity : Activity() {
             status = Logic.partStatus(p, freshPrice, Logic.past(history, p.name, today), Logic.dayCount(history, p.name, today))
             icon = iconOf(status.light)
         }
-        title.text = "$icon  ${p.short}"
+        title.text = "$icon  ${Logic.displayName(p, r)}"
         title.textSize = 15f
         title.setTypeface(null, Typeface.BOLD)
         title.setTextColor(Color.parseColor("#0D47A1"))
