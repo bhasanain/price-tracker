@@ -1,8 +1,9 @@
 name: Daily price check
 
 on:
-  schedule:
-    - cron: "0 6 * * 2,5"   # 06:00 UTC = 09:00 Saudi time, every day
+  # The automatic schedule is switched off (the phone app does the checking now).
+  # schedule:
+  #   - cron: "0 6 * * 2,5"
   workflow_dispatch: {}    # lets you press "Run workflow" manually
 
 permissions:
