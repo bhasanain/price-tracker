@@ -28,8 +28,7 @@ object Logic {
         "#corePrice_feature_div span.a-price span.a-offscreen",
         "#corePriceDisplay_desktop_feature_div span.a-price span.a-offscreen",
         "#apex_desktop span.a-price span.a-offscreen",
-        "span.priceToPay span.a-offscreen",
-        "span.a-price span.a-offscreen"
+        "span.priceToPay span.a-offscreen"
     )
     private val LIST_SELECTORS = listOf(
         "#corePriceDisplay_desktop_feature_div span.a-price.a-text-price span.a-offscreen",

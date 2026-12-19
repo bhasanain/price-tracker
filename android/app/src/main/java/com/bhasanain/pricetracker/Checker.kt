@@ -88,6 +88,11 @@ object Checker {
                         r = fetcher.fetch(p.url)
                     }
                     val old = readings[p.name]
+                    // A price that suddenly drops by more than 60% is almost always a wrong read (another item on the page): ignore it.
+                    val oldP = old?.price
+                    if (r.status == "ok" && r.price != null && oldP != null && r.price < oldP * 0.4) {
+                        r = FetchResult(null, null, "no_price")
+                    }
                     val price = r.price
                     if (r.status == "ok" && price != null) {
                         readings[p.name] = Reading(price, r.list, System.currentTimeMillis(), "ok", r.title ?: old?.title)
