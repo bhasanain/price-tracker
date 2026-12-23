@@ -306,7 +306,10 @@ class MainActivity : Activity() {
         val gpus = parts.filter { it.goalPart && it.bought == null }
         val gpuRows = parts.filter { it.tier == "gpu" }.sortedWith(
             compareBy<Part>({ readings[it.name]?.price == null }, { readings[it.name]?.price ?: 0.0 })
-        )
+        ).distinctBy { p -> // same product behind two links: show it once
+            val r = readings[p.name]
+            if (r?.title != null && r.price != null && p.bought == null) "${r.title}|${r.price}" else p.name
+        }
         if (gpuRows.isNotEmpty()) {
             list.addView(label("🎮 All 9070 XT options (cheapest first)", 18f, true))
             val cheapest = gpus.filter { readings[it.name]?.price != null }.minByOrNull { readings[it.name]?.price ?: 0.0 }
