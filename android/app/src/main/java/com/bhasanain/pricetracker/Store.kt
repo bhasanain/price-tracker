@@ -24,7 +24,10 @@ data class Part(
 }
 
 /** Last good price (and when), plus how the most recent attempt went. */
-data class Reading(val price: Double?, val list: Double?, val okTs: Long, val status: String, val title: String? = null)
+data class Reading(
+    val price: Double?, val list: Double?, val okTs: Long, val status: String, val title: String? = null,
+    val stock: String? = null, val seller: String? = null, val offers: String? = null
+)
 
 data class Pt(val date: String, val price: Double)
 data class RunState(val date: String, val attempts: Int, val done: Boolean)
@@ -146,7 +149,9 @@ object Store {
             for (k in o.keys()) {
                 val r = o.getJSONObject(k)
                 map[k] = Reading(r.dbl("price"), r.dbl("list"), r.optLong("ts", 0L), r.optString("status", "ok"),
-                    if (r.has("title") && !r.isNull("title")) r.getString("title") else null)
+                    if (r.has("title") && !r.isNull("title")) r.getString("title") else null,
+                    r.optString("stock", "").ifEmpty { null }, r.optString("seller", "").ifEmpty { null },
+                    r.optString("offers", "").ifEmpty { null })
             }
         } catch (e: Exception) {
             // corrupt file: ignore
@@ -164,6 +169,9 @@ object Store {
             j.put("ts", r.okTs)
             j.put("status", r.status)
             if (r.title != null) j.put("title", r.title)
+            if (r.stock != null) j.put("stock", r.stock)
+            if (r.seller != null) j.put("seller", r.seller)
+            if (r.offers != null) j.put("offers", r.offers)
             o.put(k, j)
         }
         File(ctx.filesDir, "readings.json").writeText(o.toString())

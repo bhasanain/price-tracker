@@ -65,7 +65,7 @@ class PageFetcher(private val ctx: Context) {
                         return@evaluateJavascript
                     }
                     val r = Logic.extract(html)
-                    if (r.status == "no_price" && extractTries < 2) {
+                    if ((r.status == "no_price" || r.status == "unavailable") && extractTries < 2) {
                         // page may still be drawing the price: look again shortly
                         extractTries++
                         val again = Runnable { extract() }

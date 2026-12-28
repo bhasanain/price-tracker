@@ -9,7 +9,10 @@ import java.util.Locale
 enum class Light { GOOD, NEAR, WAIT, EARLY }
 
 data class Status(val light: Light, val text: String)
-data class FetchResult(val price: Double?, val list: Double?, val status: String, val title: String? = null)
+data class FetchResult(
+    val price: Double?, val list: Double?, val status: String, val title: String? = null,
+    val stock: String? = null, val seller: String? = null, val offers: String? = null
+)
 data class BuildNumbers(val total: Double, val spent: Double, val stale: List<String>)
 data class Report(val title: String, val body: String)
 
@@ -74,13 +77,42 @@ object Logic {
     fun extract(html: String): FetchResult {
         if (CAPTCHA_MARKERS.any { html.contains(it) }) return FetchResult(null, null, "captcha")
         val doc = Jsoup.parse(html)
+        val title = doc.selectFirst("#productTitle")?.text()?.trim()?.takeIf { it.isNotEmpty() }
+        val stock = stockOf(doc)
+        val seller = sellerOf(doc)
+        val offers = offersOf(doc)
         for (sel in PRICE_SELECTORS) {
             val node = doc.selectFirst(sel) ?: continue
             val price = parsePrice(node.text()) ?: continue
-            val title = doc.selectFirst("#productTitle")?.text()?.trim()?.takeIf { it.isNotEmpty() }
-            return FetchResult(price, listPrice(doc, price), "ok", title)
+            return FetchResult(price, listPrice(doc, price), "ok", title, stock, seller, offers)
         }
+        if (stock != "in" && title != null) return FetchResult(null, null, "unavailable", title, stock, seller, offers)
         return FetchResult(null, null, "no_price")
+    }
+
+    /** "in" = can be added to the cart, "out" = Amazon says unavailable, "nobuy" = page has no buy button (only other sellers). */
+    private fun stockOf(doc: Document): String {
+        val avail = (doc.selectFirst("#availability")?.text() ?: "").lowercase()
+        val outText = avail.contains("currently unavailable") || avail.contains("out of stock") || avail.contains("غير متوفر")
+        if (outText || doc.selectFirst("#outOfStock") != null) return "out"
+        val buy = doc.selectFirst("#add-to-cart-button, #buy-now-button")
+        return if (buy == null) "nobuy" else "in"
+    }
+
+    private fun sellerOf(doc: Document): String? {
+        val t = doc.selectFirst("#sellerProfileTriggerId")?.text()?.trim()?.takeIf { it.isNotEmpty() }
+            ?: doc.selectFirst("#merchant-info")?.text()?.trim()?.takeIf { it.isNotEmpty() }
+            ?: doc.select("#tabular-buybox .tabular-buybox-text").lastOrNull()?.text()?.trim()?.takeIf { it.isNotEmpty() }
+        return t?.take(70)
+    }
+
+    /** The "other sellers / more buying choices" box, when Amazon shows one. */
+    private fun offersOf(doc: Document): String? {
+        for (sel in listOf("#mbc", "#olp_feature_div", "#aod-ingress-link", "#buybox-see-all-buying-choices")) {
+            val t = doc.selectFirst(sel)?.text()?.trim()?.replace(Regex("\\s+"), " ")
+            if (!t.isNullOrEmpty()) return t.take(90)
+        }
+        return null
     }
 
     private fun listPrice(doc: Document, price: Double): Double? {

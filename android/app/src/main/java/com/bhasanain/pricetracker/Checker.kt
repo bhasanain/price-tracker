@@ -96,9 +96,12 @@ object Checker {
                     }
                     val price = r.price
                     if (r.status == "ok" && price != null) {
-                        readings[p.name] = Reading(price, r.list, System.currentTimeMillis(), "ok", r.title ?: old?.title)
+                        readings[p.name] = Reading(price, r.list, System.currentTimeMillis(), "ok", r.title ?: old?.title, r.stock, r.seller, r.offers)
+                    } else if (r.status == "unavailable") {
+                        // page read fine but cannot be bought: keep the old price, remember why
+                        readings[p.name] = Reading(old?.price, old?.list, System.currentTimeMillis(), "ok", r.title ?: old?.title, r.stock, r.seller, r.offers)
                     } else {
-                        readings[p.name] = Reading(old?.price, old?.list, old?.okTs ?: 0L, r.status, old?.title)
+                        readings[p.name] = Reading(old?.price, old?.list, old?.okTs ?: 0L, r.status, old?.title, old?.stock, old?.seller, old?.offers)
                     }
                     Store.saveReadings(app, readings)
                     if (r.status == "captcha") {
@@ -180,6 +183,7 @@ object Checker {
             if (!p.buying || p.bought != null) continue
             if (p.goalPart && Logic.gpuBought(parts)) continue
             val r = readings[p.name]
+            if (r?.stock == "out" || r?.stock == "nobuy") continue // cannot be bought now: no ring
             val price = r.todayPrice(today) ?: continue
             val reasons = Logic.spamReasons(parts, p, price, r?.list, Logic.past(history, p.name, today), prices, history, goal)
             if (reasons.isEmpty()) continue

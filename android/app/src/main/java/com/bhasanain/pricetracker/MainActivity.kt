@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.net.Uri
@@ -50,11 +51,14 @@ class MainActivity : Activity() {
         scroll = ScrollView(this)
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setPadding(dp(16), dp(24), dp(16), dp(32))
+        root.setPadding(dp(14), dp(28), dp(14), dp(32))
+        scroll.setBackgroundColor(Color.parseColor("#EEF1F6"))
         scroll.addView(root)
         setContentView(scroll)
 
-        root.addView(label("PC Price Tracker", 24f, true))
+        val appTitle = label("PC Price Tracker", 26f, true)
+        appTitle.setTextColor(Color.parseColor("#0B1F3A"))
+        root.addView(appTitle)
         progressView = label("", 13f, false)
         progressView.setTextColor(Color.parseColor("#1565C0"))
         root.addView(progressView)
@@ -119,17 +123,50 @@ class MainActivity : Activity() {
         b.text = text
         b.isAllCaps = false
         b.textSize = 12f
+        b.setTextColor(Color.WHITE)
+        b.background = rounded("#1E5BD8", 12)
+        b.stateListAnimator = null
         b.setOnClickListener { onClick() }
+        val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        lp.setMargins(dp(3), dp(3), dp(3), dp(3))
+        b.layoutParams = lp
         return b
     }
 
     private fun buttonRow(vararg buttons: Button): LinearLayout {
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
-        for (b in buttons) {
-            row.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        }
+        for (b in buttons) row.addView(b)
         return row
+    }
+
+    private fun rounded(color: String, radiusDp: Int, strokeColor: String? = null): GradientDrawable {
+        val g = GradientDrawable()
+        g.setColor(Color.parseColor(color))
+        g.cornerRadius = dp(radiusDp).toFloat()
+        if (strokeColor != null) g.setStroke(dp(1), Color.parseColor(strokeColor))
+        return g
+    }
+
+    private fun chip(text: String, fg: String, bg: String): TextView {
+        val t = TextView(this)
+        t.text = text
+        t.textSize = 12f
+        t.setTypeface(null, Typeface.BOLD)
+        t.setTextColor(Color.parseColor(fg))
+        t.background = rounded(bg, 10)
+        t.setPadding(dp(10), dp(3), dp(10), dp(3))
+        val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        lp.topMargin = dp(4)
+        t.layoutParams = lp
+        return t
+    }
+
+    private fun header(title: String): TextView {
+        val t = label(title, 16f, true)
+        t.setTextColor(Color.parseColor("#37474F"))
+        t.setPadding(dp(2), dp(16), 0, dp(6))
+        return t
     }
 
     private fun openUrl(url: String) {
@@ -264,8 +301,8 @@ class MainActivity : Activity() {
         // summary card
         val summary = LinearLayout(this)
         summary.orientation = LinearLayout.VERTICAL
-        summary.setBackgroundColor(Color.parseColor(if (diff <= 0) "#E8F5E9" else "#FFEBEE"))
-        summary.setPadding(dp(14), dp(10), dp(14), dp(10))
+        summary.background = rounded(if (diff <= 0) "#DFF3E3" else "#FDE6E6", 16, if (diff <= 0) "#A5D6A7" else "#EF9A9A")
+        summary.setPadding(dp(16), dp(12), dp(16), dp(12))
         val head = label("Build SAR ${Logic.money(b.total)}  /  goal ${Logic.money(goal)}", 20f, true)
         summary.addView(head)
         summary.addView(
@@ -286,39 +323,37 @@ class MainActivity : Activity() {
         // what to buy now
         val report = Logic.report(parts, readings, history, today, emptyList(), goal)
         val buy = label(report.body, 14f, false)
-        buy.setPadding(dp(14), dp(8), dp(14), dp(8))
-        buy.setBackgroundColor(Color.parseColor("#F5F5F5"))
-        list.addView(label("What to buy now", 18f, true))
+        buy.setPadding(dp(16), dp(12), dp(16), dp(12))
+        buy.background = rounded("#FFFFFF", 16)
+        list.addView(header("What to buy now"))
         list.addView(buy)
 
         // parts, grouped by importance
         fun section(title: String, items: List<Part>, detailed: Boolean) {
             if (items.isEmpty()) return
-            list.addView(label(title, 18f, true))
+            list.addView(header(title))
             for (p in items) list.addView(partRow(p, readings, history, today, detailed))
         }
 
         fun rank(p: Part): Double = (readings[p.name]?.price ?: p.lastSeen)
         val sorted = parts.sortedWith(compareBy<Part>({ !it.goalPart }, { -rank(it) }))
-        section("⭐ Watching (alarm on a big deal)", sorted.filter { it.buying && it.tier != "gpu" }, true)
-
-        // every 9070 XT in one place, cheapest first, so they are easy to compare
+        // alarm section: every 9070 XT (cheapest first, same product shown once) plus the other watched parts
         val gpus = parts.filter { it.goalPart && it.bought == null }
+        fun unbuyable(p: Part) = readings[p.name]?.stock.let { it == "out" || it == "nobuy" }
         val gpuRows = parts.filter { it.tier == "gpu" }.sortedWith(
-            compareBy<Part>({ readings[it.name]?.price == null }, { readings[it.name]?.price ?: 0.0 })
-        ).distinctBy { p -> // same product behind two links: show it once
+            compareBy<Part>({ readings[it.name]?.price == null || unbuyable(it) }, { readings[it.name]?.price ?: 0.0 })
+        ).distinctBy { p ->
             val r = readings[p.name]
             if (r?.title != null && r.price != null && p.bought == null) "${r.title}|${r.price}" else p.name
         }
-        if (gpuRows.isNotEmpty()) {
-            list.addView(label("🎮 All 9070 XT options (cheapest first)", 18f, true))
-            val cheapest = gpus.filter { readings[it.name]?.price != null }.minByOrNull { readings[it.name]?.price ?: 0.0 }
-            if (cheapest != null) {
-                val cp = readings[cheapest.name]?.price ?: 0.0
-                list.addView(label("Cheapest now: ${Logic.displayName(cheapest, readings[cheapest.name])} at SAR ${Logic.money(cp)}", 13f, false))
-            }
-            for (p in gpuRows) list.addView(partRow(p, readings, history, today, false))
+        list.addView(header("⭐ Watching - rings on a big deal"))
+        val cheapest = gpus.filter { readings[it.name]?.price != null && !unbuyable(it) }.minByOrNull { readings[it.name]?.price ?: 0.0 }
+        if (cheapest != null) {
+            val cp = readings[cheapest.name]?.price ?: 0.0
+            list.addView(label("Cheapest 9070 XT you can buy now: ${Logic.displayName(cheapest, readings[cheapest.name])} at SAR ${Logic.money(cp)}", 13f, false))
         }
+        for (p in gpuRows) list.addView(partRow(p, readings, history, today, false))
+        for (p in sorted.filter { it.buying && it.tier != "gpu" }) list.addView(partRow(p, readings, history, today, true))
         section("🧱 Core parts", sorted.filter { !it.buying && it.tier == "core" }, false)
         section("🔁 Alternatives", sorted.filter { !it.buying && it.tier == "alt" }, false)
         section("🖥 Monitors", sorted.filter { !it.buying && it.tier == "monitor" }, false)
@@ -330,7 +365,11 @@ class MainActivity : Activity() {
     private fun partRow(p: Part, readings: Map<String, Reading>, history: Map<String, List<Pt>>, today: String, detailed: Boolean): View {
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
-        row.setPadding(0, dp(6), 0, dp(6))
+        row.setPadding(dp(10), dp(10), dp(12), dp(10))
+        row.background = rounded("#FFFFFF", 14)
+        val rlp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        rlp.bottomMargin = dp(8)
+        row.layoutParams = rlp
 
         val cb = CheckBox(this)
         cb.isChecked = p.bought != null
@@ -356,8 +395,8 @@ class MainActivity : Activity() {
         title.text = "$icon  ${Logic.displayName(p, r)}"
         title.textSize = 15f
         title.setTypeface(null, Typeface.BOLD)
-        title.setTextColor(Color.parseColor("#0D47A1"))
-        title.paintFlags = title.paintFlags or Paint.UNDERLINE_TEXT_FLAG
+        title.setTextColor(Color.parseColor("#0B1F3A"))
+        title.text = title.text.toString() + "  ↗"
         title.setOnClickListener { openUrl(p.url) }
         col.addView(title)
 
@@ -383,18 +422,36 @@ class MainActivity : Activity() {
         info.text = bits.joinToString(" · ")
         col.addView(info)
 
-        if (status != null) {
-            val v = TextView(this)
-            v.textSize = 12f
-            v.text = status.text
-            v.setTextColor(colorOf(status.light))
-            col.addView(v)
+        if (bought == null && r?.stock == "out") {
+            col.addView(chip("OUT OF STOCK", "#B71C1C", "#FDE0E0"))
+        } else if (bought == null && r?.stock == "nobuy") {
+            col.addView(chip("No buy button - only other sellers", "#E65100", "#FFF0DC"))
+        } else if (status != null) {
+            val bg = when (status.light) { Light.GOOD -> "#DFF3E3"; Light.NEAR -> "#FFF0DC"; Light.WAIT -> "#FDE0E0"; Light.EARLY -> "#ECEFF1" }
+            col.addView(chip(status.text, String.format("#%06X", 0xFFFFFF and colorOf(status.light)), bg))
         } else if (bought == null && r != null && r.status != "ok") {
             val v = TextView(this)
             v.textSize = 12f
             v.text = "last try: ${r.status} (tap the name to check by hand)"
             v.setTextColor(Color.parseColor("#C62828"))
             col.addView(v)
+        }
+
+        if (bought == null && r != null) {
+            r.seller?.let {
+                val v = TextView(this)
+                v.textSize = 12f
+                v.setTextColor(Color.parseColor("#546E7A"))
+                v.text = "Seller: $it"
+                col.addView(v)
+            }
+            r.offers?.let {
+                val v = TextView(this)
+                v.textSize = 12f
+                v.setTextColor(Color.parseColor("#6A1B9A"))
+                v.text = "Other sellers: $it"
+                col.addView(v)
+            }
         }
 
         row.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
